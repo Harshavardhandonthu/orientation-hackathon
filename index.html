@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Prompt This Into Existence – Orientation App</title>
+<style>
+  :root {
+    --bg1: #111827;
+    --bg2: #0b1220;
+    --card: #162131;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --accent: #60a5fa;
+    --accent-2: #34d399;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --ok: #22c55e;
+    --shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 700px at 50% -10%, #1f2a44 0%, var(--bg2) 55%) fixed,
+                linear-gradient(180deg, var(--bg1), var(--bg2)) fixed;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+  header, footer { padding: 14px 16px; text-align: center; }
+  header h1 { margin: 8px 0 4px; font-size: 20px; font-weight: 700; }
+  header p { margin: 0; font-size: 13px; color: var(--muted); }
+
+  .wrap {
+    padding: 16px;
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    max-width: 720px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .card {
+    background: linear-gradient(180deg, #172033, #121a29);
+    border: 1px solid rgba(255,255,255,.06);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+  .row-left { justify-content: flex-start; }
+
+  button, .btn {
+    appearance: none; border: 0; border-radius: 12px;
+    padding: 12px 14px; font-size: 16px; font-weight: 600;
+    color: #0b1220; background: var(--accent); box-shadow: var(--shadow);
+  }
+  button.secondary { background: #93c5fd; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid rgba(255,255,255,.15); }
+  button.warn { background: var(--warn); }
+  button.danger { background: var(--danger); color: #fff; }
+  button.ok { background: var(--ok); }
+  button:active { transform: translateY(1px); }
+
+  .status {
+    font-size: 13px; color: var(--muted);
+  }
+  .mode {
+    font-size: 18px; font-weight: 700; letter-spacing: .3px;
+    padding: 10px 12px; background: #0f1625; border-radius: 10px; display: inline-block;
+    border: 1px solid rgba(255,255,255,.06);
+  }
+
+  .grid {
+    display: grid; gap: 12px;
+    grid-template-columns: 1fr; 
+  }
+
+  .screen {
+    display: none;
+    text-align: center;
+  }
+  .screen.active { display: block; }
+
+  .clock {
+    font-variant-numeric: tabular-nums;
+    font-size: 44px; font-weight: 800; letter-spacing: .5px;
+    margin: 10px 0 2px;
+  }
+  .sub { color: var(--muted); font-size: 13px; }
+
+  input, select {
+    width: 100%; padding: 12px 14px; border-radius: 12px;
+    background: #0e1522; border: 1px solid rgba(255,255,255,.12);
+    color: var(--text); font-size: 16px;
+  }
+  .stack { display: grid; gap: 10px; }
+
+  .pill {
+    padding: 6px 10px; border-radius: 999px; font-size: 12px;
+    background: #0e1626; border: 1px solid rgba(255,255,255,.08); color: var(--muted);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+
+  footer { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>📱 Orientation Demo – Hackathon</h1>
+    <p>Rotate your phone to switch features • Tap the button once to enable motion</p>
+  </header>
+
+  <main class="wrap">
+    <!-- Controls / Status -->
+    <div class="card grid">
+      <div class="row">
+        <button id="enableBtn">Enable Device Orientation</button>
+        <span id="permStatus" class="status pill">permission: <strong id="permState">pending</strong></span>
+        <span id="secureStatus" class="status pill">context: <strong id="ctx">insecure</strong></span>
+      </div>
+      <div class="row">
+        <span class="mode" id="modeLabel">Mode: —</span>
+      </div>
+      <div class="row">
+        <span class="pill">Portrait ↑ → Alarm ⏰</span>
+        <span class="pill">Portrait ↓ → Timer ⏳</span>
+        <span class="pill">Landscape → → Stopwatch ⏱</span>
+        <span class="pill">Landscape ← → Weather 🌤️</span>
+      </div>
+    </div>
+
+    <!-- Screens -->
+    <section class="card screen" id="screen-alarm">
+      <div class="clock" id="alarmNow">--:--:--</div>
+      <div class="sub" id="alarmDate">—</div>
+      <div class="stack" style="margin-top:10px">
+        <label class="sub">Set alarm time</label>
+        <input type="time" id="alarmTime" />
+        <div class="row">
+          <button class="ok" id="armAlarmBtn">Arm Alarm</button>
+          <button class="ghost" id="disarmAlarmBtn">Disarm</button>
+          <span class="status" id="alarmStatus">not armed</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card screen" id="screen-stopwatch">
+      <div class="clock" id="swTime">00:00.000</div>
+      <div class="row">
+        <button class="ok" id="swStart">Start</button>
+        <button class="warn" id="swPause">Pause</button>
+        <button class="danger" id="swReset">Reset</button>
+      </div>
+    </section>
+
+    <section class="card screen" id="screen-timer">
+      <div class="stack">
+        <div class="row row-left" style="gap:10px">
+          <div style="flex:1; min-width:120px">
+            <label class="sub">Minutes</label>
+            <input type="number" id="tmMinutes" inputmode="numeric" min="0" max="999" value="1" />
+          </div>
+          <div style="flex:1; min-width:120px">
+            <label class="sub">Seconds</label>
+            <input type="number" id="tmSeconds" inputmode="numeric" min="0" max="59" value="0" />
+          </div>
+        </div>
+        <div class="clock" id="tmDisplay">01:00</div>
+        <div class="row">
+          <button class="ok" id="tmStart">Start</button>
+          <button class="warn" id="tmPause">Pause</button>
+          <button class="danger" id="tmReset">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card screen" id="screen-weather">
+      <div class="stack">
+        <div class="row">
+          <button class="secondary" id="wxRefresh">Refresh Weather</button>
+          <span class="status" id="wxNote">uses your current location</span>
+        </div>
+        <div class="clock" id="wxTemp">--°C</div>
+        <div class="sub" id="wxCity">—</div>
+        <div class="sub" id="wxDesc">—</div>
+      </div>
+    </section>
+
+    <div class="card">
+      <div class="sub">
+        Tip: Motion & orientation access usually requires HTTPS (your ngrok link) or localhost.  
+        If orientation doesn’t change, tap “Enable Device Orientation” again and ensure “Motion & Orientation Access” is allowed in your browser settings.
+      </div>
+    </div>
+  </main>
+
+  <footer>Built for “Prompt This Into Existence!” Hackathon • Runs entirely in-browser</footer>
+
+<script>
+/* ---------------------- CONFIG ---------------------- */
+const OPENWEATHERMAP_API_KEY = "fd284c09334dfbe81a6daebce4cc3560"; // ← replace with your key
+
+/* ------------------ UTIL / GLOBALS ------------------ */
+const $ = sel => document.querySelector(sel);
+const screens = {
+  alarm: $("#screen-alarm"),
+  stopwatch: $("#screen-stopwatch"),
+  timer: $("#screen-timer"),
+  weather: $("#screen-weather"),
+};
+let currentMode = null;
+let permissionGranted = false;
+let secure = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+
+/* Intervals / audio handles so we can clean up on mode switch */
+let alarmTick = null, alarmArmedAt = null, alarmTarget = null, alarmBeep = null;
+let swTick = null, swStartAt = null, swElapsed = 0, swRunning = false;
+let tmTick = null, tmRemaining = 0, tmRunning = false;
+let chimeCtx = null, chimeNode = null;
+
+function setModeLabel(text){ $("#modeLabel").textContent = "Mode: " + text; }
+function showOnly(which){
+  Object.values(screens).forEach(el => el.classList.remove("active"));
+  if (which && screens[which]) screens[which].classList.add("active");
+}
+
+/* Simple chime using WebAudio */
+function playChime(ms = 1500) {
+  try {
+    chimeCtx = chimeCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const now = chimeCtx.currentTime;
+    const o = chimeCtx.createOscillator();
+    const g = chimeCtx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(880, now);
+    o.frequency.exponentialRampToValueAtTime(440, now + ms/1000);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.exponentialRampToValueAtTime(0.2, now + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + ms/1000);
+    o.connect(g); g.connect(chimeCtx.destination);
+    o.start(); o.stop(now + ms/1000 + 0.05);
+  } catch(_) {}
+}
+
+/* Cleanup anything running when switching modes */
+function cleanupAll() {
+  // Alarm
+  if (alarmTick) { clearInterval(alarmTick); alarmTick = null; }
+  alarmBeep = null;
+  // Stopwatch
+  if (swTick) { clearInterval(swTick); swTick = null; }
+  swRunning = false;
+  // Timer
+  if (tmTick) { clearInterval(tmTick); tmTick = null; }
+  tmRunning = false;
+}
+
+/* ----------------- PERMISSION HANDLING ----------------- */
+$("#ctx").textContent = secure ? "secure" : "insecure";
+$("#enableBtn").addEventListener("click", async () => {
+  try {
+    if (typeof DeviceOrientationEvent !== "undefined" &&
+        typeof DeviceOrientationEvent.requestPermission === "function") {
+      const res = await DeviceOrientationEvent.requestPermission();
+      permissionGranted = res === "granted";
+    } else {
+      permissionGranted = true; // Android/others
+    }
+  } catch (e) {
+    permissionGranted = false;
+    console.error(e);
+  }
+  $("#permState").textContent = permissionGranted ? "granted" : "denied";
+});
+
+/* --------------- ORIENTATION → MODE ROUTER --------------- */
+/* Thresholds tuned for typical devices:
+   - Portrait Upright: beta > +45
+   - Portrait Upside Down: beta < -45
+   - Landscape Right (buttons on right): gamma > +45 → Stopwatch
+   - Landscape Left  (buttons on left) : gamma < -45 → Weather
+*/
+function routeModeFrom(beta, gamma){
+  if (Math.abs(beta) < 30 && gamma > 45) return "stopwatch";
+  if (Math.abs(beta) < 30 && gamma < -45) return "weather";
+  if (beta > 45) return "alarm";
+  if (beta < -45) return "timer";
+  return currentMode; // stay put if neutral
+}
+
+window.addEventListener("deviceorientation", (ev) => {
+  if (!permissionGranted) return;
+  const beta = ev.beta, gamma = ev.gamma;
+  if (beta == null || gamma == null) return;
+
+  const next = routeModeFrom(beta, gamma);
+  if (next && next !== currentMode) switchTo(next);
+});
+
+/* ------------------ MODE SWITCH LOGIC ------------------ */
+function switchTo(mode){
+  cleanupAll();
+  currentMode = mode;
+
+  if (mode === "alarm") {
+    setModeLabel("Portrait Upright – Alarm Clock ⏰");
+    showOnly("alarm");
+    startAlarmClock();
+  }
+  else if (mode === "stopwatch") {
+    setModeLabel("Landscape Right – Stopwatch ⏱");
+    showOnly("stopwatch");
+    initStopwatchUI();
+  }
+  else if (mode === "timer") {
+    setModeLabel("Portrait Upside Down – Timer ⏳");
+    showOnly("timer");
+    initTimerUI();
+  }
+  else if (mode === "weather") {
+    setModeLabel("Landscape Left – Weather of the Day 🌤️");
+    showOnly("weather");
+    fetchWeather();
+  }
+}
+
+/* --------------------- ALARM CLOCK --------------------- */
+function startAlarmClock(){
+  const nowEl = $("#alarmNow"), dateEl = $("#alarmDate"), statusEl = $("#alarmStatus");
+  const timeInput = $("#alarmTime");
+  $("#armAlarmBtn").onclick = () => {
+    if (!timeInput.value) { statusEl.textContent = "set a time first"; return; }
+    const [hh, mm] = timeInput.value.split(":").map(Number);
+    const now = new Date();
+    alarmTarget = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+    if (alarmTarget <= now) alarmTarget = new Date(alarmTarget.getTime() + 24*60*60*1000);
+    alarmArmedAt = new Date();
+    statusEl.textContent = "armed for " + alarmTarget.toLocaleTimeString();
+  };
+  $("#disarmAlarmBtn").onclick = () => {
+    alarmTarget = null; alarmArmedAt = null; statusEl.textContent = "not armed";
+  };
+
+  const tick = () => {
+    const now = new Date();
+    nowEl.textContent = now.toLocaleTimeString([], {hour12:false});
+    dateEl.textContent = now.toLocaleDateString(undefined, {weekday:"short", year:"numeric", month:"short", day:"numeric"});
+    if (alarmTarget && now >= alarmTarget) {
+      statusEl.textContent = "⏰ WAKE UP!";
+      playChime(2000);
+      // Re-arm for next day automatically:
+      alarmTarget = new Date(alarmTarget.getTime() + 24*60*60*1000);
+    }
+  };
+  tick();
+  alarmTick = setInterval(tick, 250);
+}
+
+/* ---------------------- STOPWATCH ---------------------- */
+function fmtMs(ms){
+  const m = Math.floor(ms/60000);
+  const s = Math.floor((ms%60000)/1000);
+  const ms3 = Math.floor(ms%1000).toString().padStart(3,"0");
+  return `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}.${ms3}`;
+}
+function initStopwatchUI(){
+  const el = $("#swTime");
+  const btnStart = $("#swStart"), btnPause = $("#swPause"), btnReset = $("#swReset");
+  el.textContent = fmtMs(swElapsed);
+
+  const draw = () => el.textContent = fmtMs(swElapsed + (swRunning ? (Date.now()-swStartAt) : 0));
+
+  btnStart.onclick = () => {
+    if (!swRunning) {
+      swRunning = true;
+      swStartAt = Date.now();
+      if (!swTick) swTick = setInterval(draw, 30);
+    }
+  };
+  btnPause.onclick = () => {
+    if (swRunning) {
+      swElapsed += Date.now()-swStartAt;
+      swRunning = false;
+    }
+    draw();
+  };
+  btnReset.onclick = () => {
+    swElapsed = 0; swRunning = false; draw();
+  };
+
+  draw();
+  if (!swTick) swTick = setInterval(draw, 60);
+}
+
+/* ------------------------ TIMER ------------------------ */
+function fmtMMSS(total){
+  const m = Math.floor(total/60), s = Math.floor(total%60);
+  return `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+}
+function initTimerUI(){
+  const mIn = $("#tmMinutes"), sIn = $("#tmSeconds"), disp = $("#tmDisplay");
+  const start = $("#tmStart"), pause = $("#tmPause"), reset = $("#tmReset");
+
+  const setFromInputs = () => {
+    const m = Math.max(0, parseInt(mIn.value || "0", 10));
+    const s = Math.max(0, Math.min(59, parseInt(sIn.value || "0", 10)));
+    tmRemaining = m*60 + s;
+    disp.textContent = fmtMMSS(tmRemaining);
+  };
+  setFromInputs();
+  mIn.oninput = sIn.oninput = setFromInputs;
+
+  const tick = () => {
+    if (!tmRunning) return;
+    if (tmRemaining <= 0) {
+      clearInterval(tmTick); tmTick = null; tmRunning = false;
+      disp.textContent = "00:00";
+      playChime(2000);
+      return;
+    }
+    tmRemaining -= 1;
+    disp.textContent = fmtMMSS(tmRemaining);
+  };
+
+  start.onclick = () => {
+    if (tmRemaining <= 0) setFromInputs();
+    if (!tmRunning) {
+      tmRunning = true;
+      if (!tmTick) tmTick = setInterval(tick, 1000);
+      tick();
+    }
+  };
+  pause.onclick = () => { tmRunning = false; };
+  reset.onclick = () => { tmRunning = false; clearInterval(tmTick); tmTick = null; setFromInputs(); };
+}
+
+/* ----------------------- WEATHER ----------------------- */
+async function fetchWeather(){
+  $("#wxCity").textContent = "Locating…";
+  $("#wxDesc").textContent = "—";
+  $("#wxTemp").textContent = "--°C";
+
+  const load = async (lat, lon) => {
+    try {
+      const r = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${OPENWEATHERMAP_API_KEY}`);
+      const data = await r.json();
+      if (data && data.main) {
+        $("#wxTemp").textContent = Math.round(data.main.temp) + "°C";
+        $("#wxCity").textContent = data.name || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+        $("#wxDesc").textContent = data.weather?.[0]?.description ?? "";
+      } else {
+        $("#wxCity").textContent = "Weather unavailable";
+      }
+    } catch (e) {
+      $("#wxCity").textContent = "Network error";
+    }
+  };
+
+  if (!navigator.geolocation) {
+    $("#wxCity").textContent = "Geolocation not supported";
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    pos => load(pos.coords.latitude, pos.coords.longitude),
+    _err => $("#wxCity").textContent = "Location denied"
+  );
+}
+$("#wxRefresh").addEventListener("click", fetchWeather);
+
+/* --------------- Initial safe fallback mode --------------- */
+setModeLabel("—");
+showOnly(null);
+</script>
+</body>
+</html>
